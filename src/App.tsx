@@ -1,0 +1,122 @@
+import { FormEvent, useState } from "react";
+
+type AdminProfile = {
+  id: string;
+  email: string;
+  role: "admin";
+  is_verified: boolean;
+};
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+
+export default function App() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
+  const [profile, setProfile] = useState<AdminProfile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signIn(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    if (!API_BASE) {
+      setError("Admin API address is not configured for this staging build.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const loginResponse = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!loginResponse.ok) {
+        const data = await loginResponse.json().catch(() => ({}));
+        throw new Error(data.detail ?? "Sign-in failed. Check your details.");
+      }
+      const loginData = await loginResponse.json();
+      const accessToken = String(loginData.access_token ?? "");
+      if (!accessToken) throw new Error("The API did not return an access token.");
+
+      // This server-side role check is mandatory. A customer account is rejected
+      // even if the customer knows the admin dashboard URL.
+      const identityResponse = await fetch(`${API_BASE}/admin/auth/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!identityResponse.ok) {
+        await fetch(`${API_BASE}/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }).catch(() => undefined);
+        throw new Error("This account does not have administrator access.");
+      }
+      const identity = await identityResponse.json();
+      setToken(accessToken);
+      setProfile(identity as AdminProfile);
+      setPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to connect to the API.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    if (token && API_BASE) {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
+    setToken("");
+    setProfile(null);
+    setPassword("");
+  }
+
+  if (profile) {
+    return (
+      <main className="shell">
+        <header className="topbar">
+          <div className="brand"><span className="brand-mark">S</span><span>SPEEDY <b>LIVE</b><small>ADMIN CONSOLE</small></span></div>
+          <button className="quiet-button" onClick={signOut}>Sign out</button>
+        </header>
+        <section className="welcome-card">
+          <div className="eyebrow">ADMINISTRATOR SESSION VERIFIED</div>
+          <h1>Welcome to your control centre.</h1>
+          <p>Signed in as <strong>{profile.email}</strong>. The API has confirmed administrator privileges.</p>
+          <div className="status-row"><span className="status-dot" /> Admin authentication active</div>
+        </section>
+        <section className="module-grid">
+          <article className="module-card"><span>01</span><h2>Customer management</h2><p>Customer tools will appear here after the protected admin API is implemented.</p><em>Not available yet</em></article>
+          <article className="module-card"><span>02</span><h2>Animation engine</h2><p>Engine health, model qualification and processing controls.</p><em>Not available yet</em></article>
+          <article className="module-card"><span>03</span><h2>Media & consent</h2><p>Private media review, consent records and deletion operations.</p><em>Not available yet</em></article>
+          <article className="module-card"><span>04</span><h2>Audit & activity</h2><p>Administrator activity and platform security events.</p><em>Not available yet</em></article>
+        </section>
+        <footer>STAGING ENVIRONMENT · No customer workloads · SPEEDY LIVE</footer>
+      </main>
+    );
+  }
+
+  return (
+    <main className="login-shell">
+      <section className="login-panel">
+        <div className="brand"><span className="brand-mark">S</span><span>SPEEDY <b>LIVE</b><small>ADMIN CONSOLE</small></span></div>
+        <div className="eyebrow">RESTRICTED ACCESS</div>
+        <h1>Administrator sign in</h1>
+        <p className="subtext">This area is reserved for authorised SPEEDY LIVE administrators.</p>
+        <form onSubmit={signIn}>
+          <label htmlFor="email">Administrator email</label>
+          <input id="email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required />
+          <label htmlFor="password">Password</label>
+          <input id="password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+          {error && <div className="error-box" role="alert">{error}</div>}
+          <button className="primary-button" type="submit" disabled={busy}>{busy ? "Verifying access…" : "Sign in securely"}</button>
+        </form>
+        <div className="security-note"><span>●</span> Administrator permissions are verified by the backend, not by this page.</div>
+        {!API_BASE && <div className="config-note">Staging setup required: configure VITE_API_BASE_URL before connecting this dashboard to the API.</div>}
+      </section>
+      <footer>PRIVATE ADMIN INTERFACE · STAGING BUILD</footer>
+    </main>
+  );
+}
