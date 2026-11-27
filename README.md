@@ -1,23 +1,29 @@
 # SPEEDY LIVE — Admin Dashboard
 
-This repository is reserved for the separate, private operator/admin application.
+This is the separate administrator frontend. It is not part of the customer website.
 
-## Intended admin responsibilities
-- Admin sign-in and role-protected operator sessions.
-- Customer/account management and support.
-- Platform health, processing jobs, usage and operational monitoring.
-- Approved model/engine release controls and audit history.
-- Service configuration that must never be exposed to customers.
+## Implemented on staging
+- React/Vite admin application with a restricted sign-in screen.
+- Sign-in through the backend `POST /auth/login`.
+- Mandatory backend role verification through `GET /admin/auth/me`.
+- Customer accounts are rejected by the backend with HTTP 403, even if they know this dashboard URL.
+- Access token is held in memory only and is revoked through `POST /auth/logout`.
+- Responsive navy-blue admin shell with clearly marked non-functional module placeholders.
+- GitHub Actions build verification.
 
-## Security requirements
-- This application must be protected by server-side admin authorization on every privileged API route.
-- Customer registration must never create admin accounts.
-- Admin provisioning must be performed through a trusted operator-only process.
-- Protect staging previews with an access gate as well as application login.
-- Never commit credentials, tokens, private keys, customer data, database files, or model weights.
+## Not implemented yet
+- Customer management and support operations.
+- Media review, consent administration and deletion controls.
+- Animation engine/model operations and job monitoring.
+- Audit log and platform configuration screens.
+- Full admin API endpoints and production session controls.
 
-## Current status
-No finished admin dashboard has been migrated into this repository yet. The original development prototype contains engine/research status panels, not a complete admin application. A real admin UI and its protected API operations still need to be implemented.
+## Security
+- Admin role is checked by the API on every protected request. Frontend hiding is not security.
+- No public admin registration endpoint exists. Trusted admin provisioning uses the API repository's controlled local script.
+- Protect any hosted staging admin hostname with Cloudflare Access or equivalent in addition to API role checks.
+- Set `VITE_API_BASE_URL` as a public build-time API origin only. Never put secrets in VITE_ variables.
+- Never commit credentials, tokens, private keys, customer data, database files or model weights.
 
-## Deployment policy
-Deploy only to a separate admin staging project first. Do not expose production admin access or deploy to production without explicit owner approval.
+## Deployment
+The admin frontend is intended for its own separate Cloudflare Pages project and hostname. Do not deploy to production until all admin API modules, staging access protection, tests and owner approval are complete.
