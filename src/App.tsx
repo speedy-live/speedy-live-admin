@@ -19,11 +19,25 @@ export default function App() {
   const [engineStatus, setEngineStatus] = useState<Record<string, unknown> | null>(null);
   const [statusError, setStatusError] = useState("");
   const [statusLoading, setStatusLoading] = useState(false);
+  const [identitySummary, setIdentitySummary] = useState<Record<string, unknown> | null>(null);
+  const [identitySummaryError, setIdentitySummaryError] = useState("");
 
   useEffect(() => {
     if (!token || !API_BASE) return;
     let active = true;
     const loadStatus = async () => {
+      const loadIdentitySummary = async () => {
+        try {
+          const response = await fetch(`${API_BASE}/admin/identities/summary`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error(`Identity summary request failed (${response.status}).`);
+          const data = await response.json();
+          if (active) setIdentitySummary(data);
+        } catch (err) {
+          if (active) setIdentitySummaryError(err instanceof Error ? err.message : "Unable to load identity summary.");
+        }
+      };
       setStatusLoading(true);
       setStatusError("");
       try {
@@ -40,7 +54,8 @@ export default function App() {
       }
     };
     void loadStatus();
-    const timer = window.setInterval(loadStatus, 30000);
+    void loadIdentitySummary();
+    const timer = window.setInterval(() => { void loadStatus(); void loadIdentitySummary(); }, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, [token]);
 
@@ -124,7 +139,7 @@ export default function App() {
         <section className="module-grid">
           <article className="module-card"><span>01</span><h2>Customer management</h2><p>Customer tools will appear here after the protected admin API is implemented.</p><em>Not available yet</em></article>
           <article className="module-card"><span>02</span><h2>Photorealistic swap engine</h2><p>Protected staging health is displayed above. Model inference, photo/face/body rendering and processing controls are not deployed yet.</p><em>Foundation only · Not qualified</em></article>
-          <article className="module-card"><span>03</span><h2>Media & consent</h2><p>Private media review, consent records and deletion operations.</p><em>Not available yet</em></article>
+          <article className="module-card"><span>03</span><h2>Photo identities & consent</h2><p>Privacy-safe inventory only. Customer photos and private manifests are never exposed here.</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{identitySummary ? JSON.stringify(identitySummary, null, 2) : identitySummaryError || "Loading identity inventory…"}</pre><em>Monitoring only · Engine not qualified</em></article>
           <article className="module-card"><span>04</span><h2>Audit & activity</h2><p>Administrator activity and platform security events.</p><em>Not available yet</em></article>
         </section>
         <footer>STAGING ENVIRONMENT · No customer workloads · SPEEDY LIVE</footer>
