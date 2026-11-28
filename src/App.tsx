@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type AdminProfile = {
   id: string;
@@ -16,6 +16,33 @@ export default function App() {
   const [profile, setProfile] = useState<AdminProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [engineStatus, setEngineStatus] = useState<Record<string, unknown> | null>(null);
+  const [statusError, setStatusError] = useState("");
+  const [statusLoading, setStatusLoading] = useState(false);
+
+  useEffect(() => {
+    if (!token || !API_BASE) return;
+    let active = true;
+    const loadStatus = async () => {
+      setStatusLoading(true);
+      setStatusError("");
+      try {
+        const response = await fetch(`${API_BASE}/admin/engine/status`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error(`Status request failed (${response.status}).`);
+        const data = await response.json();
+        if (active) setEngineStatus(data);
+      } catch (err) {
+        if (active) setStatusError(err instanceof Error ? err.message : "Unable to load staging status.");
+      } finally {
+        if (active) setStatusLoading(false);
+      }
+    };
+    void loadStatus();
+    const timer = window.setInterval(loadStatus, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [token]);
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
@@ -87,9 +114,16 @@ export default function App() {
           <p>Signed in as <strong>{profile.email}</strong>. The API has confirmed administrator privileges.</p>
           <div className="status-row"><span className="status-dot" /> Admin authentication active</div>
         </section>
+        <section className="welcome-card" style={{marginTop: 20}}>
+          <div className="eyebrow">LIVE STAGING MONITOR</div>
+          <h2>Engine and infrastructure status</h2>
+          <p>{statusLoading ? "Checking staging services…" : statusError || (engineStatus ? "Latest protected API status. Refreshes every 30 seconds." : "Waiting for the first status check.")}</p>
+          {engineStatus && <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:13,lineHeight:1.6}}>{JSON.stringify(engineStatus, null, 2)}</pre>}
+          <button className="quiet-button" onClick={() => { setEngineStatus(null); setStatusError(""); }}>Clear status display</button>
+        </section>
         <section className="module-grid">
           <article className="module-card"><span>01</span><h2>Customer management</h2><p>Customer tools will appear here after the protected admin API is implemented.</p><em>Not available yet</em></article>
-          <article className="module-card"><span>02</span><h2>Animation engine</h2><p>Engine health, model qualification and processing controls.</p><em>Not available yet</em></article>
+          <article className="module-card"><span>02</span><h2>Photorealistic swap engine</h2><p>Protected staging health is displayed above. Model inference, photo/face/body rendering and processing controls are not deployed yet.</p><em>Foundation only · Not qualified</em></article>
           <article className="module-card"><span>03</span><h2>Media & consent</h2><p>Private media review, consent records and deletion operations.</p><em>Not available yet</em></article>
           <article className="module-card"><span>04</span><h2>Audit & activity</h2><p>Administrator activity and platform security events.</p><em>Not available yet</em></article>
         </section>
