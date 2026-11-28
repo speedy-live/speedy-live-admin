@@ -25,19 +25,19 @@ export default function App() {
   useEffect(() => {
     if (!token || !API_BASE) return;
     let active = true;
+    const loadIdentitySummary = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/admin/identities/summary`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error(`Identity summary request failed (${response.status}).`);
+        const data = await response.json();
+        if (active) setIdentitySummary(data);
+      } catch (err) {
+        if (active) setIdentitySummaryError(err instanceof Error ? err.message : "Unable to load identity summary.");
+      }
+    };
     const loadStatus = async () => {
-      const loadIdentitySummary = async () => {
-        try {
-          const response = await fetch(`${API_BASE}/admin/identities/summary`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (!response.ok) throw new Error(`Identity summary request failed (${response.status}).`);
-          const data = await response.json();
-          if (active) setIdentitySummary(data);
-        } catch (err) {
-          if (active) setIdentitySummaryError(err instanceof Error ? err.message : "Unable to load identity summary.");
-        }
-      };
       setStatusLoading(true);
       setStatusError("");
       try {
