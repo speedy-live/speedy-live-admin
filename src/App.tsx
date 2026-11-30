@@ -21,6 +21,8 @@ export default function App() {
   const [statusLoading, setStatusLoading] = useState(false);
   const [identitySummary, setIdentitySummary] = useState<Record<string, unknown> | null>(null);
   const [identitySummaryError, setIdentitySummaryError] = useState("");
+  const [processingSummary, setProcessingSummary] = useState<Record<string, unknown> | null>(null);
+  const [processingSummaryError, setProcessingSummaryError] = useState("");
 
   useEffect(() => {
     if (!token || !API_BASE) return;
@@ -35,6 +37,22 @@ export default function App() {
         if (active) setIdentitySummary(data);
       } catch (err) {
         if (active) setIdentitySummaryError(err instanceof Error ? err.message : "Unable to load identity summary.");
+      }
+    };
+    const loadProcessingSummary = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/admin/processing/summary`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`Processing summary request failed (${response.status}).`);
+        const data = await response.json();
+        if (active) {
+          setProcessingSummary(data);
+          setProcessingSummaryError("");
+        }
+      } catch (err) {
+        if (active) setProcessingSummaryError(err instanceof Error ? err.message : "Unable to load processing summary.");
       }
     };
     const loadStatus = async () => {
@@ -55,7 +73,12 @@ export default function App() {
     };
     void loadStatus();
     void loadIdentitySummary();
-    const timer = window.setInterval(() => { void loadStatus(); void loadIdentitySummary(); }, 30000);
+    void loadProcessingSummary();
+    const timer = window.setInterval(() => {
+      void loadStatus();
+      void loadIdentitySummary();
+      void loadProcessingSummary();
+    }, 15000);
     return () => { active = false; window.clearInterval(timer); };
   }, [token]);
 
@@ -140,7 +163,16 @@ export default function App() {
           <article className="module-card"><span>01</span><h2>Customer management</h2><p>Customer tools will appear here after the protected admin API is implemented.</p><em>Not available yet</em></article>
           <article className="module-card"><span>02</span><h2>Photorealistic swap engine</h2><p>Protected staging health is displayed above. Model inference, photo/face/body rendering and processing controls are not deployed yet.</p><em>Foundation only · Not qualified</em></article>
           <article className="module-card"><span>03</span><h2>Photo identities & consent</h2><p>Privacy-safe inventory only. Customer photos and private manifests are never exposed here.</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{identitySummary ? JSON.stringify(identitySummary, null, 2) : identitySummaryError || "Loading identity inventory…"}</pre><em>Monitoring only · Engine not qualified</em></article>
-          <article className="module-card"><span>04</span><h2>Audit & activity</h2><p>Administrator activity and platform security events.</p><em>Not available yet</em></article>
+          <article className="module-card">
+            <span>04</span><h2>Processing queue</h2>
+            <p>Privacy-safe job totals from the protected API. No customer photos, identities or personal records are exposed.</p>
+            {processingSummary ? <>
+              <strong>{String(processingSummary.total ?? 0)} total jobs</strong>
+              <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,lineHeight:1.6}}>{JSON.stringify({by_status:processingSummary.by_status,by_mode:processingSummary.by_mode,queue:processingSummary.processing_queue_binding,inference:processingSummary.model_inference},null,2)}</pre>
+            </> : <p>{processingSummaryError || "Loading processing queue summary…"}</p>}
+            <em>Read-only operational monitoring</em>
+          </article>
+          <article className="module-card"><span>05</span><h2>Audit & activity</h2><p>Administrator activity and platform security events.</p><em>Not available yet</em></article>
         </section>
         <footer>STAGING ENVIRONMENT · No customer workloads · SPEEDY LIVE</footer>
       </main>
