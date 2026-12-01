@@ -79,6 +79,19 @@ export default function App() {
   useEffect(() => {
     if (!token) return;
     let active = true;
+    const refreshJobs = async () => {
+      try { await loadProcessingJobs(); }
+      catch (err) {
+        if (active) setProcessingJobsError(err instanceof Error ? err.message : "Unable to refresh processing jobs.");
+      }
+    };
+    const timer = window.setInterval(() => { void refreshJobs(); }, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [token, loadProcessingJobs]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
     const refresh = async () => {
       setRefreshing(true);
       try {
