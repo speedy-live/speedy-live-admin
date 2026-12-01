@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 type AdminProfile = { id: string; email: string; role: "admin"; is_verified: boolean };
 type Customer = { id: string; email: string; is_verified: boolean; is_active: boolean; created_at: string };
 type AuditEvent = { id: string; actor_account_id: string; actor_email: string | null; action: string; target_type: string; target_id: string; details: Record<string, unknown>; created_at: string };
+type ProcessingJob = { id: string; mode: string; status: string; progress: number; stage: string; error_code: string | null; created_at: string; updated_at: string; started_at: string | null; completed_at: string | null; customer_email: string };
 type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "https://speedy-live-api-staging-v2.jkhygccjii.workers.dev").replace(/\/$/, "");
@@ -37,6 +38,10 @@ export default function App() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditError, setAuditError] = useState("");
+  const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
+  const [processingJobsTotal, setProcessingJobsTotal] = useState(0);
+  const [processingStatus, setProcessingStatus] = useState("");
+  const [processingJobsError, setProcessingJobsError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
   const loadCustomers = useCallback(async (offset = customerOffset, query = customerQuery) => {
@@ -48,6 +53,12 @@ export default function App() {
     const result = await request<Page<AuditEvent>>("/admin/audit?limit=50&offset=0", token);
     setAudit(result.items); setAuditTotal(result.total); setAuditError("");
   }, [token]);
+
+  const loadProcessingJobs = useCallback(async (status = processingStatus) => {
+    const query = status ? `?limit=50&offset=0&status=${encodeURIComponent(status)}` : "?limit=50&offset=0";
+    const result = await request<Page<ProcessingJob>>(`/admin/processing/jobs${query}`, token);
+    setProcessingJobs(result.items); setProcessingJobsTotal(result.total); setProcessingJobsError("");
+  }, [token, processingStatus]);
 
   const loadOverview = useCallback(async () => {
     const [statusResult, identitiesResult, processingResult] = await Promise.all([
@@ -62,6 +73,7 @@ export default function App() {
     if (!token) return;
     void loadCustomers(0).catch(err => setCustomerError(err instanceof Error ? err.message : "Unable to load customers."));
     void loadAudit().catch(err => setAuditError(err instanceof Error ? err.message : "Unable to load audit history."));
+    void loadProcessingJobs().catch(err => setProcessingJobsError(err instanceof Error ? err.message : "Unable to load processing jobs."));
   }, [token]);
 
   useEffect(() => {
@@ -107,7 +119,7 @@ export default function App() {
 
   async function signOut() {
     if (token) await fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined);
-    setToken(""); setProfile(null); setPassword(""); setCustomers([]); setAudit([]); setEngineStatus(null);
+    setToken(""); setProfile(null); setPassword(""); setCustomers([]); setAudit([]); setProcessingJobs([]); setEngineStatus(null);
   }
 
   async function searchCustomers(event: FormEvent) {
@@ -134,7 +146,7 @@ export default function App() {
   async function refreshAll() {
     setBusy(true); setError(""); setCustomerError(""); setAuditError("");
     try {
-      await Promise.all([loadOverview(), loadCustomers(customerOffset), loadAudit()]);
+      await Promise.all([loadOverview(), loadCustomers(customerOffset), loadAudit(), loadProcessingJobs()]);
       setNotice("Dashboard data refreshed.");
     } catch (err) { setError(err instanceof Error ? err.message : "Refresh failed."); }
     finally { setBusy(false); }
@@ -186,8 +198,19 @@ export default function App() {
       </div>
       <details className="raw-details"><summary>View full engine diagnostics</summary><pre>{JSON.stringify(engineStatus, null, 2)}</pre></details>
     </section>
-    <section className="admin-section"><div className="eyebrow">PROCESSING OPERATIONS</div><h2>Queue overview</h2><p className="section-description">Aggregate job counts only. Customer images and identity manifests are never exposed in this dashboard.</p>
+    <section className="admin-section"><div className="eyebrow">PROCESSING OPERATIONS</div><h2>Queue overview</h2><p className="section-description">Recent job activity with customer and status details. Source photos, identity references and private storage keys are never exposed.</p>
       <div className="detail-grid">{Object.entries((processingSummary?.by_status ?? {}) as Record<string, unknown>).map(([key,value]) => <div key={key}><span>{key.replace(/_/g," ")}</span><strong>{String(value)}</strong></div>)}<div><span>Total jobs</span><strong>{String(processingSummary?.total ?? "—")}</strong></div><div><span>Model inference</span><strong>{String(processingSummary?.model_inference ?? "unknown")}</strong></div></div>
+      <form className="customer-search" onSubmit={event => { event.preventDefault(); void loadProcessingJobs(); }}>
+        <select aria-label="Filter processing jobs by status" value={processingStatus} onChange={event => setProcessingStatus(event.target.value)}>
+          <option value="">All statuses</option><option value="queued">Queued</option><option value="processing">Processing</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option>
+        </select><button className="primary-button" type="submit">Filter jobs</button>
+      </form>
+      {processingJobsError && <div className="error-box">{processingJobsError}</div>}
+      <div className="table-wrap"><table><thead><tr><th>Job</th><th>Customer</th><th>Mode</th><th>Status / progress</th><th>Created</th><th>Error</th></tr></thead><tbody>
+        {processingJobs.map(job => <tr key={job.id}><td><strong>{job.id.slice(0,10)}</strong><small>{job.stage}</small></td><td>{job.customer_email}</td><td>{job.mode}</td><td><span className={job.status === "failed" ? "pill-suspended" : job.status === "completed" ? "pill-active" : ""}>{job.status}</span><small>{job.progress}%</small></td><td>{new Date(job.created_at).toLocaleString()}</td><td>{job.error_code ?? "—"}</td></tr>)}
+        {processingJobs.length === 0 && <tr><td colSpan={6} className="empty-cell">No processing jobs found.</td></tr>}
+      </tbody></table></div>
+      <div className="pagination"><span>{processingJobsTotal} matching job(s) · Showing latest 50</span><button className="quiet-button" type="button" onClick={() => void loadProcessingJobs()}>Refresh jobs</button></div>
     </section>
     <section className="admin-section"><div className="eyebrow">SECURITY & GOVERNANCE</div><h2>Administrator audit history</h2><p className="section-description">Administrative account changes are recorded with actor, target and timestamp.</p>
       {auditError && <div className="error-box">{auditError}</div>}
