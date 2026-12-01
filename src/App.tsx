@@ -60,6 +60,12 @@ export default function App() {
 
   useEffect(() => {
     if (!token) return;
+    void loadCustomers(0).catch(err => setCustomerError(err instanceof Error ? err.message : "Unable to load customers."));
+    void loadAudit().catch(err => setAuditError(err instanceof Error ? err.message : "Unable to load audit history."));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
     let active = true;
     const refresh = async () => {
       setRefreshing(true);
