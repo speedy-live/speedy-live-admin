@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type AdminProfile = { id: string; email: string; role: "admin"; is_verified: boolean };
 type Customer = { id: string; email: string; is_verified: boolean; is_active: boolean; created_at: string };
-type AuditEvent = { id: string; actor_email: string | null; action: string; target_type: string; target_id: string; details: Record<string, unknown>; created_at: string };
+type AuditEvent = { id: string; actor_account_id: string; actor_email: string | null; action: string; target_type: string; target_id: string; details: Record<string, unknown>; created_at: string };
 type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "https://speedy-live-api-staging-v2.jkhygccjii.workers.dev").replace(/\/$/, "");
@@ -187,11 +187,11 @@ export default function App() {
       <details className="raw-details"><summary>View full engine diagnostics</summary><pre>{JSON.stringify(engineStatus, null, 2)}</pre></details>
     </section>
     <section className="admin-section"><div className="eyebrow">PROCESSING OPERATIONS</div><h2>Queue overview</h2><p className="section-description">Aggregate job counts only. Customer images and identity manifests are never exposed in this dashboard.</p>
-      <div className="detail-grid">{Object.entries((processingSummary?.by_status ?? {}) as Record<string, unknown>).map(([key,value]) => <div key={key}><span>{key.replaceAll("_"," ")}</span><strong>{String(value)}</strong></div>)}<div><span>Total jobs</span><strong>{String(processingSummary?.total ?? "—")}</strong></div><div><span>Model inference</span><strong>{String(processingSummary?.model_inference ?? "unknown")}</strong></div></div>
+      <div className="detail-grid">{Object.entries((processingSummary?.by_status ?? {}) as Record<string, unknown>).map(([key,value]) => <div key={key}><span>{key.replace(/_/g," ")}</span><strong>{String(value)}</strong></div>)}<div><span>Total jobs</span><strong>{String(processingSummary?.total ?? "—")}</strong></div><div><span>Model inference</span><strong>{String(processingSummary?.model_inference ?? "unknown")}</strong></div></div>
     </section>
     <section className="admin-section"><div className="eyebrow">SECURITY & GOVERNANCE</div><h2>Administrator audit history</h2><p className="section-description">Administrative account changes are recorded with actor, target and timestamp.</p>
       {auditError && <div className="error-box">{auditError}</div>}
-      <div className="table-wrap"><table><thead><tr><th>Action</th><th>Administrator</th><th>Target</th><th>Time</th></tr></thead><tbody>{audit.map(event => <tr key={event.id}><td><strong>{event.action.replaceAll("_"," ")}</strong></td><td>{event.actor_email ?? event.actor_account_id}</td><td>{event.target_type} · {event.target_id.slice(0,8)}</td><td>{new Date(event.created_at).toLocaleString()}</td></tr>)}{audit.length === 0 && <tr><td colSpan={4} className="empty-cell">No audit events recorded yet.</td></tr>}</tbody></table></div><div className="pagination"><span>{auditTotal} audit event(s)</span><button className="quiet-button" onClick={() => void loadAudit()}>Refresh audit log</button></div>
+      <div className="table-wrap"><table><thead><tr><th>Action</th><th>Administrator</th><th>Target</th><th>Time</th></tr></thead><tbody>{audit.map(event => <tr key={event.id}><td><strong>{event.action.replace(/_/g," ")}</strong></td><td>{event.actor_email ?? event.actor_account_id}</td><td>{event.target_type} · {event.target_id.slice(0,8)}</td><td>{new Date(event.created_at).toLocaleString()}</td></tr>)}{audit.length === 0 && <tr><td colSpan={4} className="empty-cell">No audit events recorded yet.</td></tr>}</tbody></table></div><div className="pagination"><span>{auditTotal} audit event(s)</span><button className="quiet-button" onClick={() => void loadAudit()}>Refresh audit log</button></div>
     </section>
     <footer>STAGING ENVIRONMENT · ADMINISTRATOR ACTIONS ARE AUDITED · SPEEDY LIVE</footer>
   </main>;
