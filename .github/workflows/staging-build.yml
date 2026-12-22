@@ -15,4 +15,9 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npm run build
+      - name: Build admin dashboard against the staging API
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://speedy-live-api-staging-v2.jkhygccjii.workers.dev
+      - name: Verify the admin dashboard points to the staging API
+        run: grep -R -q "speedy-live-api-staging-v2.jkhygccjii.workers.dev" dist
